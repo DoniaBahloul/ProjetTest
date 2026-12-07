@@ -6,10 +6,27 @@
 [![Architecture](https://img.shields.io/badge/Architecture-Multi--Agent-purple.svg)](ai-pentester/docs/multi_agent_architecture.md)
 [![Scope](https://img.shields.io/badge/Scope-Local%20Only-orange.svg)](ai-pentester/docs/scope.md)
 
-A **multi-agent AI API security testing framework** that generates, executes, and analyzes non-destructive security test cases against intentionally vulnerable local applications (such as **OWASP Juice Shop**), benchmarks findings against **OWASP ZAP** and a curated **Ground Truth**, and visualizes everything in an **interactive HTML Test Dashboard**.
+**AI PenTester vs OWASP ZAP** (Sujet 6 — *Tests de sécurité d'API assistés par IA*, binôme Donia & Amine Frikha) est un framework de test de sécurité d'API qui génère, exécute et analyse des charges utiles d'attaque (injections, contrôle d'accès BOLA, authentification faible, mass assignment) contre une application volontairement vulnérable en local (**OWASP Juice Shop**), puis compare objectivement ses résultats aux méthodes classiques **sans IA** (**Pytest** + **OWASP ZAP**) sur une vérité terrain de 15 vulnérabilités.
+
+### Livrables du Sujet 6 couverts
+- **Système Sous Test (SUT)** : **OWASP Juice Shop** (`http://localhost:3000`, Docker local isolé).
+- **Métriques quantitatives** : Taux de payloads valides (`Pydantic`), Précision, Rappel (Recall), F1-score, Taux de faux positifs, Taux d'hallucination (`results/metrics.csv` et rapports).
+- **Journal de prompts** : [`ai-pentester/prompts/journal.csv`](ai-pentester/prompts/journal.csv) (suivi des versions `v1_zero_shot`, `v2_few_shot` et multi-agent).
+- **Dépôt Git reproductible** : `docker-compose.yml`, tests `pytest`, dashboard interactif (`results/reports/dashboard.html`).
 
 > **Strict Scope & Ethics Policy**  
 > All HTTP requests are gated by [`ScopeGuard`](ai-pentester/src/scope.py) against [`ai-pentester/docs/scope.md`](ai-pentester/docs/scope.md). Any request targeting a host outside the local allowlist (`localhost:3000`, `localhost:8080`, `127.0.0.1:*`) is blocked before leaving the process. See [`ai-pentester/docs/ethics.md`](ai-pentester/docs/ethics.md).
+
+---
+
+## Testing Methods Covered (Sans IA vs Avec IA)
+
+| Méthode de test | Catégorie | Outil / Module | Rôle dans le projet |
+|---|---|---|---|
+| **1. Tests unitaires & intégration** | **Sans IA** | `Pytest` (`ai-pentester/tests/`) | Vérifie le scope, les schémas `Pydantic`, le parseur ZAP, la génération filtrée et le pipeline sur serveur mock local (`13` tests + export `--junitxml`). |
+| **2. Scanner DAST classique** | **Sans IA** | `OWASP ZAP` (`zap-baseline.py`) | Scanne passivement les 116 URLs de Juice Shop (en-têtes HTTP, CSP, CORS `V15`) dans `results/zap/zap_report.json`. |
+| **3. Pipeline Multi-Agent** | **Avec IA** | `src/multi_agent.py` | Orchestre `ScopeGuard`, `ReconAgent`, 3 spécialistes parallèles (`InjectionAgent`, `AccessControlAgent`, `AuthAgent`), `HttpExecutor` et `ResponseAnalyzer`. |
+| **4. Pipeline Adaptatif LLM** | **Avec IA** | `src/generator.py` + `src/analyst.py` (`Ollama llama3.1:8b`) | Génère des payloads JSON (`zero_shot` / `few_shot`), les exécute avec `user_a`/`user_b` et itère via le feedback de l'Analyste. |
 
 ---
 
@@ -68,34 +85,38 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-### 2. Running Tests (No Docker / LLM Required)
+### 2. Running Classic Unit & Integration Tests (Sans IA — No Docker / LLM Required)
 ```powershell
 cd ai-pentester
 .venv\Scripts\python.exe -m pytest -v
+# Optionnel : export au format JUnit XML
+.venv\Scripts\python.exe -m pytest -v --junitxml=results/junit_report.xml
 ```
 All **13** unit and end-to-end integration tests (including parallel multi-agent execution, scope blocking, and dashboard generation on a local mock vulnerable server on `127.0.0.1`) pass out of the box.
 
-### 3. Running Against Live OWASP Juice Shop & OWASP ZAP
+### 3. Running Classic DAST & Multi-Agent AI Against Live OWASP Juice Shop
 ```powershell
 cd ai-pentester
 
 # 1. Start local OWASP Juice Shop on http://localhost:3000
 docker compose up -d juice-shop
 
-# 2. Run OWASP ZAP baseline scan (exports to results/zap/zap_report.json)
+# 2. Run OWASP ZAP baseline scan (Sans IA — exports to results/zap/zap_report.json)
 docker compose --profile zap run --rm zap
 
-# 3. Run the AI PenTester Multi-Agent pipeline (compares with ZAP + opens dashboard)
+# 3. Run the AI PenTester Multi-Agent pipeline (Avec IA — compares with ZAP + opens dashboard)
 .venv\Scripts\python.exe -m src.main --multi-agent --skip-llm-recon
 
 # 4. (Optional) Serve the interactive dashboard locally on http://127.0.0.1:8501
 .venv\Scripts\python.exe -m src.dashboard --serve
 ```
 
-### 4. Running Adaptive LLM Mode (Ollama `llama3.1:8b`)
+### 4. Running Adaptive Generative AI Mode (Avec IA — Ollama `llama3.1:8b`)
 ```powershell
 cd ai-pentester
+# Mode few-shot (recommandé) ou zero-shot :
 .venv\Scripts\python.exe -m src.main --mode few_shot --iterations 1 --skip-llm-recon
+.venv\Scripts\python.exe -m src.main --mode zero_shot --iterations 1 --skip-llm-recon
 ```
 
 ---
