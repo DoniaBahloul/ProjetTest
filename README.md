@@ -55,48 +55,47 @@ ai-pentester/
 
 ---
 
-## Quick Start
+## Quick Start (How to Run)
 
 ### 1. Installation
-```bash
+```powershell
 cd ai-pentester
 python -m venv .venv
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env
+# Optionnel (.env non requis pour Ollama/Juice Shop en local) :
+copy .env.example .env
 ```
 
 ### 2. Running Tests (No Docker / LLM Required)
-```bash
+```powershell
 cd ai-pentester
-python -m pytest -v
+.venv\Scripts\python.exe -m pytest -v
 ```
 All **13** unit and end-to-end integration tests (including parallel multi-agent execution, scope blocking, and dashboard generation on a local mock vulnerable server on `127.0.0.1`) pass out of the box.
 
-### 3. Running Multi-Agent Mode & Interactive Test Dashboard
-```bash
+### 3. Running Against Live OWASP Juice Shop & OWASP ZAP
+```powershell
 cd ai-pentester
 
-# Run the multi-agent pipeline and generate reports + dashboard.html
-python -m src.main --multi-agent --skip-llm-recon --no-open
-
-# Serve the interactive test dashboard locally on http://127.0.0.1:8501
-python -m src.dashboard --serve
-```
-
-### 4. Running Against Live OWASP Juice Shop & OWASP ZAP
-```bash
-cd ai-pentester
-
-# Start local Juice Shop on http://localhost:3000
+# 1. Start local OWASP Juice Shop on http://localhost:3000
 docker compose up -d juice-shop
 
-# Run OWASP ZAP API scan (exports to results/zap/zap_report.json)
+# 2. Run OWASP ZAP baseline scan (exports to results/zap/zap_report.json)
 docker compose --profile zap run --rm zap
 
-# Run the AI PenTester multi-agent pipeline and compare with ZAP
-python -m src.main --target juice-shop --multi-agent
+# 3. Run the AI PenTester Multi-Agent pipeline (compares with ZAP + opens dashboard)
+.venv\Scripts\python.exe -m src.main --multi-agent --skip-llm-recon
+
+# 4. (Optional) Serve the interactive dashboard locally on http://127.0.0.1:8501
+.venv\Scripts\python.exe -m src.dashboard --serve
+```
+
+### 4. Running Adaptive LLM Mode (Ollama `llama3.1:8b`)
+```powershell
+cd ai-pentester
+.venv\Scripts\python.exe -m src.main --mode few_shot --iterations 1 --skip-llm-recon
 ```
 
 ---
@@ -114,16 +113,17 @@ python -m src.main --target juice-shop --multi-agent
 
 ---
 
-## Benchmark Results (`multi_agent_demo` vs Reference ZAP Export)
+## Benchmark Results (`ma_20261207_170124` vs Live OWASP ZAP Scan)
 
-Evaluated against the 15-vulnerability ground truth (`ground_truth/vulnerabilities.json`):
+Evaluated against the 15-vulnerability ground truth (`ground_truth/vulnerabilities.json`) on live OWASP Juice Shop (`http://localhost:3000`):
 
 | Tool | Alerts | True Positives | False Positives | Precision | Recall | F1-score | FP Rate |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **Agent IA (Multi-Agent)** | 4 | 4 | 0 | **100.0%** | **26.7%** | **42.1%** | **0.0%** |
-| **OWASP ZAP** | 4 | 1 | 3 | **25.0%** | **6.7%** | **10.5%** | **75.0%** |
+| **Agent IA (Multi-Agent)** | 3 | 3 | 0 | **100.0%** | **20.0%** | **33.3%** | **0.0%** |
+| **OWASP ZAP (`zap-baseline.py`)** | 8 | 4 | 4 | **50.0%** | **6.7%** | **11.8%** | **50.0%** |
+| **Combined (AI + ZAP)** | — | — | — | — | **26.7%** | — | — |
 
-- **Complementary strengths**: OWASP ZAP excels at signature/header checks (SQLi, XSS, CORS, missing headers), while the multi-agent AI system detects semantic/logic vulnerabilities such as **BOLA / IDOR** (`V01`, `V04`) and **JWT `alg=none`** (`V07`).
+- **Complementary strengths**: OWASP ZAP detects global header/CORS misconfigurations (`V15`), while the multi-agent AI system detects semantic/business-logic vulnerabilities such as **BOLA / IDOR** (`V01`, `V04`) and **JWT `alg=none`** (`V07`).
 
 ---
 
