@@ -113,17 +113,18 @@ cd ai-pentester
 
 ---
 
-## Benchmark Results (`ma_20261207_170124` vs Live OWASP ZAP Scan)
+## Benchmark Results (`ma_20261207_214342` vs Live OWASP ZAP Scan)
 
 Evaluated against the 15-vulnerability ground truth (`ground_truth/vulnerabilities.json`) on live OWASP Juice Shop (`http://localhost:3000`):
 
 | Tool | Alerts | True Positives | False Positives | Precision | Recall | F1-score | FP Rate |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **Agent IA (Multi-Agent)** | 3 | 3 | 0 | **100.0%** | **20.0%** | **33.3%** | **0.0%** |
+| **Agent IA (LLM `llama3.1:8b` `few_shot`)** | 4 | 3 | 1 | **75.0%** | **20.0%** | **31.6%** | **25.0%** |
+| **Agent IA (Multi-Agent ciblé, 6 sondes)** | 2 | 2 | 0 | 100.0% *(échantillon réduit)* | **13.3%** | **23.5%** | 0.0% |
 | **OWASP ZAP (`zap-baseline.py`)** | 8 | 4 | 4 | **50.0%** | **6.7%** | **11.8%** | **50.0%** |
-| **Combined (AI + ZAP)** | — | — | — | — | **26.7%** | — | — |
+| **Combined (Multi-Agent + ZAP)** | — | — | — | — | **20.0%** | — | — |
 
-- **Complementary strengths**: OWASP ZAP detects global header/CORS misconfigurations (`V15`), while the multi-agent AI system detects semantic/business-logic vulnerabilities such as **BOLA / IDOR** (`V01`, `V04`) and **JWT `alg=none`** (`V07`).
+- **Complementary strengths**: OWASP ZAP detects global header/CORS misconfigurations (`V15`), while the multi-agent AI system detects semantic/business-logic vulnerabilities such as **BOLA / IDOR** (`V01`, `V04`) and the LLM (`llama3.1:8b`) also detects **Mass Assignment** (`V08`) and **SQLi** (`V11`).
 
 ---
 
