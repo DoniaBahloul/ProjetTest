@@ -80,7 +80,7 @@ cd ai-pentester
 python -m venv .venv
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+.venv\Scripts\Activate.ps1
 # Optionnel (.env non requis pour Ollama/Juice Shop en local) :
 copy .env.example .env
 ```
